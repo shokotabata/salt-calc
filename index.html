@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>塩分計算</title>
+<style>
+  :root {
+    --bg: #f7f4ee;
+    --ink: #2b2a26;
+    --ink-soft: #6f6a60;
+    --line: #ddd6c8;
+    --accent: #5b6f4e;
+    --accent-soft: #e8ede1;
+    --field: #fffefb;
+    --warn: #a6603a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body { max-width: 460px; margin: 0 auto; padding: 28px 20px 56px; }
+
+  .masthead {
+    display: flex; align-items: baseline; justify-content: space-between;
+    border-bottom: 2px solid var(--ink); padding-bottom: 10px; margin-bottom: 4px;
+  }
+  .masthead h1 { font-size: 25px; font-weight: 600; letter-spacing: 0.04em; }
+  .masthead .pct {
+    font-family: "Helvetica Neue", sans-serif; font-size: 13px;
+    color: var(--ink-soft); letter-spacing: 0.08em;
+  }
+  .sub {
+    font-family: "Helvetica Neue", sans-serif; font-size: 11.5px;
+    color: var(--ink-soft); letter-spacing: 0.06em; margin-bottom: 26px; line-height: 1.5;
+  }
+
+  label.field-label {
+    display: block; font-family: "Helvetica Neue", sans-serif; font-size: 11px;
+    letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: 8px;
+  }
+
+  .weight-row { display: flex; align-items: stretch; gap: 10px; margin-bottom: 26px; }
+  .weight-row input {
+    flex: 1; background: var(--field); border: 1px solid var(--line); border-radius: 10px;
+    padding: 16px; font-family: "Helvetica Neue", sans-serif; font-size: 28px;
+    font-weight: 500; color: var(--ink); text-align: right; min-width: 0;
+  }
+  .weight-row input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .weight-row .unit {
+    display: flex; align-items: center; font-family: "Helvetica Neue", sans-serif;
+    font-size: 16px; color: var(--ink-soft); padding-right: 4px;
+  }
+
+  .conc-block { margin-bottom: 28px; }
+  .conc-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+  .conc-head .val { font-family: "Helvetica Neue", sans-serif; font-weight: 600; font-size: 20px; color: var(--accent); }
+  input[type=range] {
+    -webkit-appearance: none; width: 100%; height: 2px; background: var(--line); border-radius: 2px;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%;
+    background: var(--accent); cursor: pointer; border: 3px solid var(--bg); box-shadow: 0 0 0 1px var(--accent);
+  }
+  .presets { display: flex; gap: 6px; margin-top: 12px; }
+  .presets button {
+    flex: 1; background: none; border: 1px solid var(--line); border-radius: 20px;
+    padding: 7px 0; font-family: "Helvetica Neue", sans-serif; font-size: 12px;
+    color: var(--ink-soft); cursor: pointer; transition: all 0.15s;
+  }
+  .presets button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  .target-note {
+    font-family: "Helvetica Neue", sans-serif; font-size: 12px; color: var(--ink-soft);
+    text-align: center; margin-bottom: 28px; padding: 10px; background: var(--accent-soft); border-radius: 8px;
+  }
+  .target-note b { color: var(--accent); font-weight: 600; font-size: 14px; }
+
+  .pick-label {
+    font-family: "Helvetica Neue", sans-serif; font-size: 11px; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--ink-soft);
+    border-bottom: 1px solid var(--line); padding-bottom: 7px; margin-bottom: 16px;
+  }
+
+  .combo-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .combo-row select {
+    flex: 1; background: var(--field); border: 1px solid var(--line); border-radius: 9px;
+    padding: 13px 12px; font-family: inherit; font-size: 16px; color: var(--ink);
+    -webkit-appearance: none; appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%236f6a60' fill='none' stroke-width='1.4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center;
+  }
+  .combo-row .fixval {
+    width: 78px; background: var(--field); border: 1px solid var(--line); border-radius: 9px;
+    padding: 13px 10px; font-family: "Helvetica Neue", sans-serif; font-size: 17px;
+    text-align: right; color: var(--ink);
+  }
+  .combo-row .fixval:focus, .combo-row select:focus {
+    outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  .combo-row .fixval:disabled { background: var(--accent-soft); color: var(--accent); font-weight: 600; border-color: var(--accent-soft); }
+  .combo-row .fixval.hidden, .combo-row .gtag.hidden { visibility: hidden; }
+  .combo-row .gtag { font-family: "Helvetica Neue", sans-serif; font-size: 13px; color: var(--ink-soft); width: 14px; }
+  .row-tag {
+    font-family: "Helvetica Neue", sans-serif; font-size: 10px; letter-spacing: 0.1em;
+    color: var(--ink-soft); width: 16px; text-align: center;
+  }
+
+  .combo-tabs { display: flex; gap: 6px; margin: 6px 0 18px; }
+  .combo-tabs.hidden { display: none; }
+  .combo-tabs button {
+    flex: 1; background: none; border: 1px solid var(--line); border-radius: 8px;
+    padding: 9px 0; font-family: "Helvetica Neue", sans-serif; font-size: 11.5px;
+    color: var(--ink-soft); cursor: pointer; line-height: 1.3;
+  }
+  .combo-tabs button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  .ratio-wrap { margin-bottom: 18px; }
+  .ratio-wrap.hidden { display: none; }
+  .ratio-head {
+    display: flex; justify-content: space-between; font-family: "Helvetica Neue", sans-serif;
+    font-size: 12px; color: var(--ink-soft); margin-bottom: 8px;
+  }
+  .ratio-head b { color: var(--accent); font-weight: 600; }
+
+  .result {
+    background: var(--accent-soft); border-radius: 12px; padding: 16px 18px; margin-top: 8px;
+  }
+  .result .cr-row { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 0; }
+  .result .cr-row + .cr-row { border-top: 1px solid rgba(91,111,78,0.18); }
+  .result .cr-name { font-size: 16px; }
+  .result .cr-amt { font-family: "Helvetica Neue", sans-serif; text-align: right; }
+  .result .cr-amt .b { font-size: 23px; font-weight: 600; color: var(--accent); }
+  .result .cr-amt .b.over { color: var(--warn); }
+  .result .cr-amt .u { font-size: 12px; color: var(--ink-soft); margin-left: 2px; }
+  .result .cr-amt .sub2 { display: block; font-size: 10.5px; color: var(--ink-soft); margin-top: 1px; }
+  .combo-total {
+    display: flex; justify-content: space-between; align-items: baseline; margin-top: 10px;
+    padding-top: 10px; border-top: 1.5px solid var(--accent); font-family: "Helvetica Neue", sans-serif;
+    font-size: 13px; color: var(--ink-soft);
+  }
+  .combo-total b { color: var(--ink); font-weight: 600; font-size: 15px; }
+  .combo-warn { font-family: "Helvetica Neue", sans-serif; font-size: 11.5px; color: var(--warn); margin-top: 8px; line-height: 1.5; }
+
+  details.editor { margin-top: 30px; border-top: 2px solid var(--ink); padding-top: 14px; }
+  details.editor summary {
+    font-family: "Helvetica Neue", sans-serif; font-size: 11px; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--ink-soft); cursor: pointer; list-style: none;
+  }
+  details.editor summary::-webkit-details-marker { display: none; }
+  details.editor summary::before { content: "＋ "; }
+  details.editor[open] summary::before { content: "− "; }
+  .edit-hint { font-size: 12.5px; color: var(--ink-soft); line-height: 1.7; margin: 14px 0 18px; }
+  .edit-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .edit-row .en { flex: 1; font-size: 15px; }
+  .edit-row input {
+    width: 74px; background: var(--field); border: 1px solid var(--line); border-radius: 8px;
+    padding: 9px; font-family: "Helvetica Neue", sans-serif; font-size: 15px; text-align: right;
+  }
+  .edit-row input:focus { outline: none; border-color: var(--accent); }
+  .edit-row .pctmark { font-family: "Helvetica Neue", sans-serif; font-size: 13px; color: var(--ink-soft); width: 16px; }
+
+  .footnote {
+    font-size: 11.5px; color: var(--ink-soft); line-height: 1.75;
+    margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line);
+  }
+</style>
+</head>
+<body>
+
+  <div class="masthead">
+    <h1>塩分計算</h1>
+    <span class="pct">SALT RATIO</span>
+  </div>
+  <div class="sub">材料の重さと塩分濃度から、調味料の量を計算します。Bに調味料を選ぶと組み合わせ計算になります。</div>
+
+  <label class="field-label" for="weight">材料の重さ</label>
+  <div class="weight-row">
+    <input id="weight" type="number" inputmode="decimal" value="300" min="0" step="10">
+    <span class="unit">g</span>
+  </div>
+
+  <div class="conc-block">
+    <div class="conc-head">
+      <label class="field-label" style="margin:0;">塩分濃度</label>
+      <span class="val" id="concVal">0.6%</span>
+    </div>
+    <input type="range" id="conc" min="0.3" max="1.2" step="0.1" value="0.6">
+    <div class="presets" id="presets">
+      <button data-v="0.6" class="on">0.6%</button>
+      <button data-v="0.8">0.8%</button>
+      <button data-v="1.0">1.0%</button>
+    </div>
+  </div>
+
+  <div class="target-note">
+    目標の塩分量 <b id="saltGrams">1.8</b> g
+  </div>
+
+  <div class="pick-label">調味料を選ぶ</div>
+
+  <div class="combo-row">
+    <span class="row-tag" id="tagA">A</span>
+    <select id="selA"></select>
+    <input class="fixval" id="valA" type="number" inputmode="decimal" value="6" min="0" step="1" disabled>
+    <span class="gtag">g</span>
+  </div>
+  <div class="combo-row">
+    <span class="row-tag" id="tagB">B</span>
+    <select id="selB"></select>
+    <input class="fixval hidden" id="valB" type="number" value="0" disabled>
+    <span class="gtag hidden">g</span>
+  </div>
+
+  <div class="combo-tabs hidden" id="comboTabs">
+    <button data-mode="fix" class="on">Aを固定して<br>Bで残りを補う</button>
+    <button data-mode="ratio">割合で配分<br>（％指定）</button>
+  </div>
+
+  <div class="ratio-wrap hidden" id="ratioWrap">
+    <div class="ratio-head">
+      <span>A <b id="ratioA">50</b>%</span>
+      <span><b id="ratioB">50</b>% B</span>
+    </div>
+    <input type="range" id="ratio" min="0" max="100" step="5" value="50">
+  </div>
+
+  <div class="result" id="result"></div>
+
+  <details class="editor">
+    <summary>調味料の塩分濃度を編集</summary>
+    <div class="edit-hint">
+      お使いの製品の栄養成分表示「食塩相当量」に合わせると正確になります。<br>
+      （例：大さじ1=15mlあたり食塩相当量2.6g なら、約14.5%）
+    </div>
+    <div id="editList"></div>
+  </details>
+
+  <div class="footnote">
+    塩は塩分濃度100%として計算。醤油・味噌などは食塩相当量（重量%）で換算しています。<br>
+    みりん・酒・砂糖などの塩分のない調味料は別途好みで加えてください。表示は目安です。製品ごとの数値で編集すると精度が上がります。
+  </div>
+
+<script>
+  const seasonings = [
+    { jp: "塩",            pct: 100, density: 1.2,  note: "小さじ1≈6g" },
+    { jp: "減塩醤油",       pct: 8,    density: 1.15, note: "濃口の約半分・製品差大" },
+    { jp: "濃口醤油",       pct: 14.5, density: 1.15, note: "小さじ1≈6g" },
+    { jp: "味噌（淡色）",    pct: 12.1, density: 1.15, note: "小さじ1≈6g" },
+    { jp: "白だし",         pct: 10,   density: 1.1,  note: "製品差大" },
+    { jp: "めんつゆ(3倍)",   pct: 9.6,  density: 1.1,  note: "ストレートは約1/3" },
+    { jp: "ナンプラー",      pct: 23,   density: 1.2,  note: "" },
+  ];
+
+  const weightEl = document.getElementById("weight");
+  const concEl   = document.getElementById("conc");
+  const concVal  = document.getElementById("concVal");
+  const saltG    = document.getElementById("saltGrams");
+  const presetWrap = document.getElementById("presets");
+  const editEl   = document.getElementById("editList");
+
+  const selA = document.getElementById("selA");
+  const selB = document.getElementById("selB");
+  const valA = document.getElementById("valA");
+  const valB = document.getElementById("valB");
+  const tagA = document.getElementById("tagA");
+  const tagB = document.getElementById("tagB");
+  const resultEl = document.getElementById("result");
+  const comboTabs = document.getElementById("comboTabs");
+  const ratioWrap = document.getElementById("ratioWrap");
+  const ratioEl = document.getElementById("ratio");
+  const ratioAEl = document.getElementById("ratioA");
+  const ratioBEl = document.getElementById("ratioB");
+  let comboMode = "fix";
+
+  function fmt(n) {
+    if (n === 0) return "0";
+    if (n < 10) return n.toFixed(1);
+    return Math.round(n).toString();
+  }
+
+  function fillSelects() {
+    seasonings.forEach((s, i) => {
+      const oa = document.createElement("option");
+      oa.value = i; oa.textContent = s.jp; selA.appendChild(oa);
+    });
+    const none = document.createElement("option");
+    none.value = "-1"; none.textContent = "なし（単独）";
+    selB.appendChild(none);
+    seasonings.forEach((s, i) => {
+      const ob = document.createElement("option");
+      ob.value = i; ob.textContent = s.jp; selB.appendChild(ob);
+    });
+    selA.value = 2;
+    selB.value = -1;
+  }
+
+  function amtLine(s, g, salt, isZero, over) {
+    const ml = g / s.density;
+    const mlTxt = s.pct === 100 ? `小さじ${(g/6).toFixed(1)}` : `約${fmt(ml)}ml`;
+    const sub = isZero ? "" : `${mlTxt}${salt!=null ? " ・ 塩分"+salt.toFixed(2)+"g" : ""}`;
+    return `<div class="cr-row">
+      <span class="cr-name">${s.jp}</span>
+      <span class="cr-amt">
+        <span class="b ${over?'over':''}">${isZero?'—':fmt(g)}</span><span class="u">g</span>
+        <span class="sub2">${sub}</span>
+      </span></div>`;
+  }
+
+  function render() {
+    const w = parseFloat(weightEl.value) || 0;
+    const c = parseFloat(concEl.value);
+    concVal.textContent = c.toFixed(1) + "%";
+    const targetSalt = w * c / 100;
+    saltG.textContent = targetSalt.toFixed(targetSalt < 10 ? 1 : 0);
+    const isZero = w === 0;
+
+    [...presetWrap.children].forEach(b => b.classList.toggle("on", parseFloat(b.dataset.v) === c));
+
+    const a = seasonings[+selA.value];
+    const bIndex = +selB.value;
+    const hasB = bIndex >= 0;
+
+    comboTabs.classList.toggle("hidden", !hasB);
+    ratioWrap.classList.toggle("hidden", !hasB || comboMode !== "ratio");
+    tagA.style.visibility = hasB ? "visible" : "hidden";
+    tagB.style.visibility = hasB ? "visible" : "hidden";
+
+    const showAInput = hasB && comboMode === "fix";
+    valA.disabled = !showAInput;
+    valA.classList.toggle("hidden", !hasB);
+    valA.nextElementSibling.classList.toggle("hidden", !hasB);
+
+    if (!hasB) {
+      const g = a.pct > 0 ? targetSalt / (a.pct/100) : 0;
+      resultEl.innerHTML = amtLine(a, g, null, isZero, false);
+      return;
+    }
+
+    const b = seasonings[bIndex];
+    let gA, gB, saltA, saltB;
+    if (comboMode === "fix") {
+      gA = parseFloat(valA.value) || 0;
+      saltA = gA * a.pct / 100;
+      saltB = Math.max(0, targetSalt - saltA);
+      gB = b.pct > 0 ? saltB / (b.pct/100) : 0;
+    } else {
+      const rA = parseFloat(ratioEl.value) / 100;
+      saltA = targetSalt * rA;
+      saltB = targetSalt * (1 - rA);
+      gA = a.pct > 0 ? saltA / (a.pct/100) : 0;
+      gB = b.pct > 0 ? saltB / (b.pct/100) : 0;
+      valA.value = isZero ? 0 : (gA < 10 ? gA.toFixed(1) : Math.round(gA));
+      ratioAEl.textContent = ratioEl.value;
+      ratioBEl.textContent = 100 - parseFloat(ratioEl.value);
+    }
+    valB.value = isZero ? 0 : (gB < 10 ? gB.toFixed(1) : Math.round(gB));
+
+    const totalSalt = saltA + saltB;
+    const over = comboMode === "fix" && saltA > targetSalt + 0.01;
+
+    let html = amtLine(a, gA, saltA, isZero, over) + amtLine(b, gB, saltB, isZero, false);
+    html += `<div class="combo-total"><span>合計の塩分</span>
+      <span><b>${totalSalt.toFixed(2)}</b> / 目標 ${targetSalt.toFixed(2)} g</span></div>`;
+    if (over) {
+      html += `<div class="combo-warn">${a.jp}だけで目標の塩分を超えています。Bは0です。Aの量を減らしてください。</div>`;
+    }
+    resultEl.innerHTML = html;
+  }
+
+  function buildEditor() {
+    editEl.innerHTML = "";
+    seasonings.forEach((s, i) => {
+      if (s.pct === 100) return;
+      const row = document.createElement("div");
+      row.className = "edit-row";
+      row.innerHTML = `<span class="en">${s.jp}</span>
+        <input type="number" inputmode="decimal" value="${s.pct}" min="0" step="0.1" data-i="${i}">
+        <span class="pctmark">%</span>`;
+      editEl.appendChild(row);
+    });
+    editEl.querySelectorAll("input").forEach(inp => {
+      inp.addEventListener("input", e => {
+        seasonings[+e.target.dataset.i].pct = parseFloat(e.target.value) || 0.1;
+        render();
+      });
+    });
+  }
+
+  weightEl.addEventListener("input", render);
+  concEl.addEventListener("input", render);
+  presetWrap.querySelectorAll("button").forEach(b => {
+    b.addEventListener("click", () => { concEl.value = b.dataset.v; render(); });
+  });
+  comboTabs.querySelectorAll("button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      comboMode = btn.dataset.mode;
+      comboTabs.querySelectorAll("button").forEach(b => b.classList.toggle("on", b===btn));
+      render();
+    });
+  });
+  selA.addEventListener("change", render);
+  selB.addEventListener("change", render);
+  valA.addEventListener("input", render);
+  ratioEl.addEventListener("input", render);
+
+  fillSelects();
+  buildEditor();
+  render();
+</script>
+</body>
+</html>
